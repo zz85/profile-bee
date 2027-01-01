@@ -1215,8 +1215,7 @@ mod tests {
         }
 
         // Test direct array access pattern (what makes this faster than HashMap)
-        for shard_id in 0..manager.binary_tables.len() {
-            let entries = &manager.binary_tables[shard_id];
+        for (shard_id, entries) in manager.binary_tables.iter().enumerate() {
             assert!(
                 !entries.is_empty(),
                 "Direct access to shard {} should work",
