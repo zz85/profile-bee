@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "profile-bee-common"
-version = "0.3.25"
+version = "0.3.26"
 
 [[package]]
 name = "profile-bee-ebpf"

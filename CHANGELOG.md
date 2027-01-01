@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.26
 
 ### Bug Fixes
 
