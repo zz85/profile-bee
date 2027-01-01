@@ -2085,7 +2085,13 @@ pub unsafe fn handle_process_exit<C: EbpfContext>(ctx: C) {
     // Send notification if this is a monitored PID, DWARF-tracked process,
     // or lifecycle tracking is enabled (for system-wide process awareness).
     let is_monitored = monitor_pid != 0 && tgid == monitor_pid;
-    let is_dwarf_tracked = unsafe { DWARF_TGIDS.get(&tgid).is_some() };
+    // Read the value (always 1) instead of using `is_some()`: LLVM can fold the
+    // latter into arithmetic on the unchecked map pointer, which the verifier
+    // rejects. The load forces a null check first.
+    let is_dwarf_tracked = match unsafe { DWARF_TGIDS.get(&tgid) } {
+        Some(&v) => v != 0,
+        None => false,
+    };
     let lifecycle = unsafe { lifecycle_tracking_enabled() };
 
     if is_monitored || is_dwarf_tracked || lifecycle {
