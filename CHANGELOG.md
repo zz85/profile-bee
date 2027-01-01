@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- **aarch64 release embedded the x86_64 eBPF object** — in v0.3.25 both release tarballs carried identical bytecode, because the eBPF arch was derived from the x86_64 CI runner. On aarch64 this read the wrong registers and `--dwarf` lost most of the call chain. The release workflow now sets `AYA_BPF_TARGET_ARCH` per target, `profile-bee-ebpf/build.rs` honors it, and the release fails if both objects are identical.
+- **Tail-call frame-pointer unwinder rejected by the verifier** — `fp_v8_unwind_step` failed to load (observed on aarch64, kernel 6.12) and silently fell back to the inline walker, which has no per-frame V8/HotSpot names. Its array index now stays bounded for the verifier.
+
 ## v0.3.25
 
 ### Bug Fixes

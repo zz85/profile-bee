@@ -1697,10 +1697,10 @@ pub unsafe fn fp_v8_unwind_step_impl<C: EbpfContext>(ctx: C) {
 
     let mut did_walk = false;
     for _ in 0..FRAMES_PER_TAIL_CALL {
-        if state.frame_count >= MAX_DWARF_STACK_DEPTH {
-            break;
-        }
-        if state.frame_count >= state.pointers.len() {
+        // Read the index once. LLVM otherwise reloads it from the map after the
+        // bounds check, and the verifier rejects the unbounded reload.
+        let idx = core::ptr::read_volatile(&state.frame_count);
+        if idx >= MAX_DWARF_STACK_DEPTH || idx >= state.pointers.len() {
             break;
         }
 
@@ -1710,24 +1710,27 @@ pub unsafe fn fp_v8_unwind_step_impl<C: EbpfContext>(ctx: C) {
             return;
         };
 
-        let idx = state.frame_count;
         state.pointers[idx] = ra;
 
         // V8 SFI extraction for this frame (the V8 context at new_bp
         // belongs to the frame we just discovered at pointers[idx])
         if idx < MAX_V8_FRAMES {
-            state.v8_sfi[idx] = 0;
+            // Use an index LLVM can't relate to `idx`. Otherwise it reuses the
+            // byte offset computed for `pointers[idx]`, which the verifier only
+            // knows is below MAX_DWARF_STACK_DEPTH. The mask gives it the bound.
+            let slot = core::hint::black_box(idx) & (MAX_V8_FRAMES - 1);
+            state.v8_sfi[slot] = 0;
             if let Some(vi) = V8_PROC_INFO.get(&state.tgid) {
                 if let Some(sfi) = try_read_v8_sfi(vi, new_bp) {
-                    state.v8_sfi[idx] = sfi;
+                    state.v8_sfi[slot] = sfi;
                 }
             }
             // HotSpot interpreter Method* for this frame (same convention as
             // V8: the frame just discovered at pointers[idx] has base new_bp).
-            state.hotspot_method[idx] = 0;
+            state.hotspot_method[slot] = 0;
             if let Some(hi) = HOTSPOT_PROC_INFO.get(&state.tgid) {
                 if let Some(m) = try_read_hotspot_method(hi, ra, new_bp) {
-                    state.hotspot_method[idx] = m;
+                    state.hotspot_method[slot] = m;
                 }
             }
         }
